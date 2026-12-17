@@ -1,0 +1,25 @@
+# === Garmin Connect API & OAuth/MFA ===
+garminconnect>=0.2.25
+garth>=0.5.0
+
+# === Binary .fit Parsing ===
+# Official Garmin FIT SDK: full Python 3.12 compatibility & modern Running Dynamics fields
+garmin-fit-sdk>=21.141.0
+# Optional legacy fallback (note: unmaintained for newer FIT developer fields)
+# fitparse>=1.2.0
+
+# === Data Processing & Storage ===
+pandas>=2.2.0
+numpy>=1.26.0
+pyarrow>=15.0.0
+scipy>=1.13.0
+
+# === Visualization & App ===
+matplotlib>=3.9.0
+plotly>=5.22.0
+streamlit>=1.39.0
+
+# === Utilities & Testing ===
+python-dotenv>=1.0.1
+tqdm>=4.66.0
+pytest>=8.0.0

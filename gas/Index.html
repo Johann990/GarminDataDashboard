@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<!-- Garmin Sports Analytics GAS Mobile Web App | Version: v2.4.0 (2026-12-17) -->
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <meta name="theme-color" content="#0b1120" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Garmin 運動量化速覽</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #111827;
+      --border: #1f2937;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --cyan: #06b6d4;
+      --blue: #3b82f6;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 14px 14px 40px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif;
+    }
+    .wrap { max-width: 960px; margin: 0 auto; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 6px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+    }
+    h1 { margin: 0; font-size: 19px; }
+    .meta { color: var(--muted); font-size: 12px; }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--cyan);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .kpi.tone-green { border-top-color: var(--green); }
+    .kpi.tone-amber { border-top-color: var(--amber); }
+    .kpi.tone-red { border-top-color: var(--red); }
+    .kpi.tone-neutral { border-top-color: #64748b; }
+    .kpi-t { color: var(--muted); font-size: 11px; margin-bottom: 4px; }
+    .kpi-v { font-size: 17px; font-weight: 700; margin-bottom: 2px; }
+    .kpi-s { color: var(--muted); font-size: 11px; line-height: 1.3; }
+    .tabs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 12px;
+      overflow-x: auto;
+    }
+    .tab-btn {
+      flex: 1;
+      min-width: 105px;
+      background: var(--card);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active { background: var(--blue); color: #fff; border-color: var(--blue); }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .card h2 { margin: 0 0 10px; font-size: 14px; color: var(--text); }
+    .card-hdr { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+    .card-hdr h2 { margin: 0; font-size: 14px; color: var(--text); }
+    .help-btn {
+      background: #1e293b; color: #f8fafc; border: 1px solid #334155;
+      border-radius: 999px; width: 26px; height: 26px; font-size: 12px;
+      cursor: pointer; flex-shrink: 0; line-height: 1; padding: 0;
+    }
+    .chart-box { position: relative; height: 240px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { padding: 7px 6px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { color: var(--muted); font-weight: 600; }
+    tr.prio-A { background: rgba(245, 158, 11, 0.22); color: #fef3c7; font-weight: 600; }
+    tr.prio-B { background: rgba(6, 182, 212, 0.18); color: #cffafe; }
+    tr.prio-C { background: rgba(139, 92, 246, 0.18); color: #ede9fe; }
+    .legend-row { color: var(--muted); font-size: 11px; margin-top: 8px; }
+    .rem-item { padding: 7px 9px; border-radius: 7px; margin-bottom: 7px; background: rgba(15,23,42,0.75); border-left: 3px solid var(--cyan); font-size: 12px; line-height: 1.45; }
+    .rem-item.sev-warning { border-left-color: var(--amber); }
+    .rem-item.sev-alert { border-left-color: var(--red); }
+    .rem-item.sev-good { border-left-color: var(--green); }
+    .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(2, 6, 23, 0.78); z-index: 99; padding: 18px; align-items: center; justify-content: center; }
+    .modal-backdrop.open { display: flex; }
+    .modal-box { background: #111827; border: 1px solid #334155; border-radius: 12px; max-width: 520px; width: 100%; max-height: 82vh; overflow-y: auto; padding: 16px; }
+    .modal-hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .modal-hdr h3 { margin: 0; font-size: 15px; }
+    .modal-close { background: #1e293b; color: #f8fafc; border: 1px solid #334155; border-radius: 6px; padding: 4px 10px; cursor: pointer; font-size: 12px; }
+    .modal-body { font-size: 13px; line-height: 1.55; color: #e2e8f0; }
+    .modal-body ul { margin: 6px 0 10px; padding-left: 18px; }
+    details summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--cyan); }
+    .sub-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 12px; }
+    .sub-kpi { background: rgba(15, 23, 42, 0.8); border: 1px solid var(--border); border-radius: 8px; padding: 9px 10px; }
+    .sub-kpi-t { color: var(--muted); font-size: 11px; margin-bottom: 3px; }
+    .sub-kpi-v { font-size: 15px; font-weight: 700; margin-bottom: 2px; }
+    .sub-kpi-s { color: var(--muted); font-size: 11px; line-height: 1.3; }
+    .filter-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+    .filter-pill { background: #1e293b; color: var(--muted); border: 1px solid #334155; border-radius: 999px; padding: 5px 11px; font-size: 12px; cursor: pointer; font-weight: 600; }
+    .filter-pill.active { background: var(--cyan); color: #0b1120; border-color: var(--cyan); }
+    .today-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin-bottom: 12px; }
+    .today-card { background: var(--card); border: 1px solid var(--border); border-left: 4px solid var(--cyan); border-radius: 10px; padding: 10px 12px; }
+    .today-card.tone-green { border-left-color: var(--green); }
+    .today-card.tone-amber { border-left-color: var(--amber); }
+    .today-card.tone-red { border-left-color: var(--red); }
+    .today-t { font-size: 12px; font-weight: 700; margin-bottom: 4px; }
+    .today-v { font-size: 14px; font-weight: 700; margin-bottom: 3px; line-height: 1.35; }
+    .today-s { font-size: 11px; color: var(--muted); line-height: 1.35; }
+    .prog-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 12px; }
+    .prog-box { background: rgba(15,23,42,0.75); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+    .prog-lbl { font-size: 12px; font-weight: 600; margin-bottom: 5px; display: flex; justify-content: space-between; }
+    .prog-bar { width: 100%; height: 7px; background: #1e293b; border-radius: 999px; overflow: hidden; }
+    .prog-fill { height: 100%; background: var(--cyan); border-radius: 999px; }
+    .prog-sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+    tr.is-today { background: rgba(6, 182, 212, 0.20); box-shadow: inset 3px 0 0 #06b6d4; font-weight: 600; }
+    .today-pill { display: inline-block; background: var(--cyan); color: #0b1120; font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 4px; margin-left: 4px; }
+    .table-wrap { overflow-x: auto; }
+    .loading { color: var(--muted); text-align: center; padding: 36px 0; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Garmin 運動量化速覽</h1>
+      <div class="meta" id="sync-meta">載入中...</div>
+    </header>
+
+    <div class="today-grid" id="today-banner"></div>
+
+    <div class="kpi-grid" id="kpi-grid"></div>
+
+    <div class="tabs">
+      <button class="tab-btn" data-tab="load">負荷與恢復</button>
+      <button class="tab-btn" data-tab="economy">有氧效率</button>
+      <button class="tab-btn active" data-tab="coach">🎯 賽事與課表</button>
+      <button class="tab-btn" data-tab="trail">⛰️ 越野與健行</button>
+    </div>
+
+    <div id="loading" class="loading">正在讀取 Google Sheets 數據...</div>
+
+    <section class="panel" id="panel-load">
+      <div class="card">
+        <div class="card-hdr">
+          <h2>EWMA ACWR 與昨夜 HRV 趨勢（近 60 日）</h2>
+          <button class="help-btn" onclick="openHelp('load')" title="查看判讀說明">❓</button>
+        </div>
+        <div class="chart-box"><canvas id="chart-load"></canvas></div>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-economy">
+      <div class="card">
+        <div class="card-hdr">
+          <h2>EF(GAP) 與心率漂移趨勢（近 30 場）</h2>
+          <button class="help-btn" onclick="openHelp('economy')" title="查看判讀說明">❓</button>
+        </div>
+        <div class="chart-box"><canvas id="chart-econ"></canvas></div>
+      </div>
+      <div class="card">
+        <h2>近期跑步明細</h2>
+        <div class="table-wrap" id="tbl-econ"></div>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-trail">
+      <div class="sub-kpi-grid" id="trail-kpis"></div>
+      <div class="card">
+        <div class="card-hdr">
+          <h2>每月累積爬升 (m) 與爬坡效率趨勢</h2>
+          <button class="help-btn" onclick="openHelp('trail')" title="查看判讀說明">❓</button>
+        </div>
+        <div class="chart-box"><canvas id="chart-trail-monthly"></canvas></div>
+      </div>
+      <div class="card">
+        <h2>⛰️ 越野與健行活動明細（依路線硬度、爬坡耗時與上下坡心率分類）</h2>
+        <div class="filter-bar" id="trail-filters">
+          <button class="filter-pill active" data-filter="all">全部</button>
+          <button class="filter-pill" data-filter="trail_running">🏔️ 越野跑</button>
+          <button class="filter-pill" data-filter="hiking">🥾 登山健行</button>
+          <button class="filter-pill" data-filter="hilly_run">🛣️ 丘陵跑</button>
+        </div>
+        <div class="table-wrap" id="tbl-trail"></div>
+      </div>
+    </section>
+
+    <section class="panel active" id="panel-coach">
+      <div class="card" id="card-race-review" style="display:none;">
+        <h2>🏁 近期賽事自動復盤</h2>
+        <div id="race-review-body"></div>
+      </div>
+      <div class="card">
+        <h2>⚡ 近期訓練重點診斷與提醒</h2>
+        <div id="coach-reminders"></div>
+      </div>
+      <div class="card">
+        <h2>🏆 已安排賽事清單（依日期排序／主次分色）</h2>
+        <div class="table-wrap" id="tbl-races"></div>
+        <div class="legend-row">🟡 暖金：A 主目標｜🔵 青藍：B 次目標｜🟣 紫羅蘭：C 測試賽</div>
+      </div>
+      <div class="card">
+        <h2>📅 本週實際進度與未來 7 日課表</h2>
+        <div id="weekly-progress"></div>
+        <div class="table-wrap" id="tbl-plan"></div>
+      </div>
+      <div class="card" id="card-pacing" style="display:none;">
+        <h2>⏱️ 近期賽事配速階梯與分段策略</h2>
+        <div id="tbl-pacing"></div>
+      </div>
+      <div class="card">
+        <details>
+          <summary>🔎 查看完整長期趨勢診斷（詳細數據）</summary>
+          <div id="coach-insights" style="margin-top:10px;"></div>
+        </details>
+      </div>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="help-modal" onclick="if (event.target === this) closeHelp();">
+    <div class="modal-box">
+      <div class="modal-hdr">
+        <h3 id="help-title">圖表說明</h3>
+        <button class="modal-close" onclick="closeHelp()">關閉</button>
+      </div>
+      <div class="modal-body" id="help-body"></div>
+    </div>
+  </div>
+
+  <script>
+    const GAS_UI_VERSION = 'v2.4.0';
+    const GAS_UI_UPDATED_AT = '2026-12-17';
+    const HELP_CONTENT = {
+      load: {
+        title: 'EWMA ACWR 與昨夜 HRV 怎麼看？',
+        html: '<ul><li><b>綠線（EWMA ACWR）</b>：近 7 天疲勞 ÷ 近 28 天體能底子。<b>0.8–1.3 為安全甜蜜點</b>；&gt;1.5 代表負荷暴衝風險高；&lt;0.8 為減量或低負荷。</li><li><b>青線（HRV ms）</b>：反映自律神經恢復；若 HRV 持續下滑或狀態偏黃燈（UNBALANCED），即使 ACWR 很低也先守 Z1–Z2。</li></ul>'
+      },
+      economy: {
+        title: 'EF(GAP) 與心率漂移怎麼看？',
+        html: '<ul><li><b>青藍線（EF GAP）</b>：坡度校正速度 ÷ 心率，<b>往上走代表同心率跑更快</b>（有氧進步）。</li><li><b>橘線（心率漂移 %）</b>：&lt;5% 代表有氧底盤穩固；&gt;8% 代表後半程疲勞上飄、配速偏快或補水不足。</li></ul>'
+      },
+      trail: {
+        title: '越野與健行指標怎麼看？',
+        html: '<ul><li><b>硬度（m/km）</b>：每公里平均爬升公尺數。&lt;30 緩坡｜30–60 中階山徑｜60–100 陡峭縱走｜&gt;100 百岳級陡爬。</li><li><b>每 +1,000m 耗時（VAM）</b>：直接把 VAM 換算成每爬 1000 公尺大概花幾小時，方便估算百岳或 50K 越野過關時間（越野跑與登山健行分開統計更準確）。</li><li><b>↑上坡 / ↓下坡心率</b>：上坡若衝破 LTHR 太久後面容易抽筋；下坡心率若沒掉下來代表疲勞或技術緊張。</li><li><b>下坡衝擊</b>：評估股四頭肌承受的離心負荷，🔴高衝擊後建議多排 1–2 天輕鬆恢復。</li></ul>'
+      }
+    };
+    function openHelp(key) {
+      const item = HELP_CONTENT[key];
+      if (!item) return;
+      document.getElementById('help-title').textContent = item.title;
+      document.getElementById('help-body').innerHTML = item.html;
+      document.getElementById('help-modal').classList.add('open');
+    }
+    function closeHelp() {
+      document.getElementById('help-modal').classList.remove('open');
+    }
+
+    const tabs = document.querySelectorAll('.tab-btn');
+    const panels = document.querySelectorAll('.panel');
+    tabs.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.tab;
+        tabs.forEach((b) => b.classList.toggle('active', b === btn));
+        panels.forEach((p) => p.classList.toggle('active', p.id === 'panel-' + target));
+      });
+    });
+
+    function numOrNull(v) {
+      if (v === '' || v === null || v === undefined) return null;
+      const n = Number(v);
+      return Number.isFinite(n) ? n : null;
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function renderTable(elId, rows, cols) {
+      const el = document.getElementById(elId);
+      if (!rows || !rows.length) {
+        el.innerHTML = '<div class="meta">尚無資料</div>';
+        return;
+      }
+      const rev = rows.slice().reverse();
+      let html = '<table><thead><tr>' + cols.map((c) => `<th>${escapeHtml(c.label)}</th>`).join('') + '</tr></thead><tbody>';
+      rev.forEach((r) => {
+        html += '<tr>' + cols.map((c) => `<td>${escapeHtml(r[c.key] === '' ? '-' : r[c.key])}</td>`).join('') + '</tr>';
+      });
+      html += '</tbody></table>';
+      el.innerHTML = html;
+    }
+
+    function onDataLoaded(data) {
+      document.getElementById('loading').style.display = 'none';
+      const codeVer = data.codeVersion || 'legacy';
+      document.getElementById('sync-meta').textContent =
+        `更新時間：${data.lastSync || '-'} ｜ UI ${GAS_UI_VERSION} / Code ${codeVer}`;
+
+      // Parse Daily_Brief grouped sections
+      const briefMap = { TODAY: {}, WEEKLY: {}, RACE_REVIEW: {} };
+      (data.brief || []).forEach((row) => {
+        if (row.section && briefMap[row.section]) {
+          briefMap[row.section][row.key] = row.value;
+        }
+      });
+
+      // Today Action Card Banner
+      const tInfo = briefMap.TODAY || {};
+      const bannerEl = document.getElementById('today-banner');
+      if (tInfo.status_label || tInfo.workout_title) {
+        bannerEl.innerHTML = `
+          <div class="today-card tone-${escapeHtml(tInfo.status_tone || 'neutral')}">
+            <div class="today-t">今日身體狀態</div>
+            <div class="today-v">${escapeHtml(tInfo.status_icon || '')} ${escapeHtml(tInfo.status_label || '')}</div>
+            <div class="today-s">${escapeHtml(tInfo.status_detail || '')}</div>
+          </div>
+          <div class="today-card">
+            <div class="today-t">🏃 今日課表（${escapeHtml(tInfo.workout_date || '')} ${escapeHtml(tInfo.workout_weekday || '')}）</div>
+            <div class="today-v">${escapeHtml(tInfo.workout_title || '')}</div>
+            <div class="today-s">強度 ${escapeHtml(tInfo.hr_zone || '-')}（${escapeHtml(tInfo.hr_bpm_range || '-')}）｜GAP ${escapeHtml(tInfo.target_gap_pace || '-')}</div>
+          </div>
+        `;
+      } else {
+        bannerEl.innerHTML = '';
+      }
+
+      // KPIs
+      const kpiGrid = document.getElementById('kpi-grid');
+      kpiGrid.innerHTML = (data.kpis || []).map((k) => `
+        <div class="kpi tone-${escapeHtml(k.tone || 'cyan')}">
+          <div class="kpi-t">${escapeHtml(k.title)}</div>
+          <div class="kpi-v">${escapeHtml(k.value)}</div>
+          <div class="kpi-s">${escapeHtml(k.sub)}</div>
+        </div>
+      `).join('');
+
+      // Load chart
+      const dRows = data.daily || [];
+      new Chart(document.getElementById('chart-load'), {
+        type: 'line',
+        data: {
+          labels: dRows.map((r) => r.date),
+          datasets: [
+            {
+              label: 'EWMA ACWR',
+              data: dRows.map((r) => numOrNull(r.ewma_acwr)),
+              borderColor: '#10b981',
+              yAxisID: 'y',
+              tension: 0.25,
+              pointRadius: 2,
+            },
+            {
+              label: 'HRV (ms)',
+              data: dRows.map((r) => numOrNull(r.hrv_last_night_avg)),
+              borderColor: '#06b6d4',
+              yAxisID: 'y1',
+              tension: 0.25,
+              pointRadius: 3,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: '#f8fafc' } } },
+          scales: {
+            x: { ticks: { color: '#94a3b8', maxTicksLimit: 8 }, grid: { color: 'rgba(148,163,184,0.12)' } },
+            y: { position: 'left', ticks: { color: '#10b981' }, grid: { color: 'rgba(148,163,184,0.12)' } },
+            y1: { position: 'right', ticks: { color: '#06b6d4' }, grid: { drawOnChartArea: false } },
+          },
+        },
+      });
+
+      // Economy chart
+      const eRows = data.economy || [];
+      new Chart(document.getElementById('chart-econ'), {
+        type: 'line',
+        data: {
+          labels: eRows.map((r) => r.date),
+          datasets: [
+            {
+              label: 'EF(GAP)',
+              data: eRows.map((r) => numOrNull(r.ef_gap)),
+              borderColor: '#06b6d4',
+              yAxisID: 'y',
+              tension: 0.2,
+              pointRadius: 3,
+            },
+            {
+              label: 'Cardiac Drift (%)',
+              data: eRows.map((r) => numOrNull(r.cardiac_drift_pct)),
+              borderColor: '#f59e0b',
+              yAxisID: 'y1',
+              tension: 0.2,
+              pointRadius: 3,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: '#f8fafc' } } },
+          scales: {
+            x: { ticks: { color: '#94a3b8', maxTicksLimit: 8 }, grid: { color: 'rgba(148,163,184,0.12)' } },
+            y: { position: 'left', ticks: { color: '#06b6d4' }, grid: { color: 'rgba(148,163,184,0.12)' } },
+            y1: { position: 'right', ticks: { color: '#f59e0b' }, grid: { drawOnChartArea: false } },
+          },
+        },
+      });
+
+      renderTable('tbl-econ', eRows, [
+        { key: 'date', label: '日期' },
+        { key: 'distance_km', label: '距離(km)' },
+        { key: 'avg_hr_bpm', label: '均心率' },
+        { key: 'gap_pace_str', label: 'GAP配速' },
+        { key: 'ef_gap', label: 'EF(GAP)' },
+        { key: 'cardiac_drift_pct', label: '漂移%' },
+        { key: 'avg_cadence_spm', label: '步頻' },
+      ]);
+
+      // Trail & Hiking KPIs, Monthly Elevation Chart, and Filterable Table
+      const tRows = data.trail || [];
+      function medianVal(arr) {
+        const clean = arr.filter((v) => v !== null && Number.isFinite(v)).sort((a, b) => a - b);
+        if (!clean.length) return null;
+        const mid = Math.floor(clean.length / 2);
+        return clean.length % 2 ? clean[mid] : (clean[mid - 1] + clean[mid]) / 2;
+      }
+      function fmtDurationFromHours(hrs) {
+        if (!hrs || !Number.isFinite(hrs)) return '—';
+        const totalMin = Math.round(hrs * 60);
+        const h = Math.floor(totalMin / 60);
+        const m = totalMin % 60;
+        return h > 0 ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m`;
+      }
+
+      const maxDateStr = tRows.length ? String(tRows[tRows.length - 1].date || '') : '';
+      let cutoff90Str = '';
+      if (maxDateStr) {
+        const dMax = new Date(maxDateStr + 'T00:00:00');
+        dMax.setDate(dMax.getDate() - 89);
+        cutoff90Str = dMax.toISOString().slice(0, 10);
+      }
+      const recent90 = cutoff90Str ? tRows.filter((r) => String(r.date || '') >= cutoff90Str) : tRows;
+      const sum90Elev = recent90.reduce((acc, r) => acc + (numOrNull(r.elevation_gain_m) || 0), 0);
+      const aRace = (data.races || []).find((r) => String(r.priority || '').toUpperCase() === 'A');
+      const targetElev = (aRace && numOrNull(aRace.elevation_gain_m)) || 2500;
+      const eqRaceCount = targetElev > 0 ? (sum90Elev / targetElev).toFixed(1) : '—';
+
+      const hikeVams = tRows.filter((r) => r.activity_type === 'hiking').map((r) => numOrNull(r.uphill_vam_mph)).filter((v) => v && v >= 100);
+      const runVams = tRows.filter((r) => r.activity_type !== 'hiking').map((r) => numOrNull(r.uphill_vam_mph)).filter((v) => v && v >= 100);
+      const hikeMedVam = medianVal(hikeVams);
+      const runMedVam = medianVal(runVams);
+      const run1kTxt = runMedVam ? fmtDurationFromHours(1000 / runMedVam) : '—';
+      const hike1kTxt = hikeMedVam ? fmtDurationFromHours(1000 / hikeMedVam) : '—';
+
+      const upHrs = recent90.map((r) => numOrNull(r.uphill_avg_hr));
+      const dnHrs = recent90.map((r) => numOrNull(r.downhill_avg_hr));
+      const upMedHr = medianVal(upHrs);
+      const dnMedHr = medianVal(dnHrs);
+
+      let hardestRow = null;
+      let maxDens = -1;
+      recent90.forEach((r) => {
+        const dens = numOrNull(r.elev_density_m_per_km);
+        if (dens !== null && dens > maxDens) {
+          maxDens = dens;
+          hardestRow = r;
+        }
+      });
+
+      document.getElementById('trail-kpis').innerHTML = [
+        {
+          t: '近 90 天累積爬升',
+          v: `+${Math.round(sum90Elev).toLocaleString()} m`,
+          s: `共 ${recent90.length} 場｜約 ${eqRaceCount} 場主目標`,
+        },
+        {
+          t: '每爬 +1,000m 預估耗時',
+          v: `跑 ${run1kTxt}`,
+          s: `🥾 登山健行約 ${hike1kTxt}`,
+        },
+        {
+          t: '↑上坡 vs ↓下坡均心率',
+          v: upMedHr && dnMedHr ? `↑${Math.round(upMedHr)} / ↓${Math.round(dnMedHr)} bpm` : '—',
+          s: upMedHr && dnMedHr ? `上下坡差 ${Math.round(upMedHr - dnMedHr)} bpm` : '近期尚無足夠心率',
+        },
+        {
+          t: '近 90 天最硬路線密度',
+          v: maxDens > 0 ? `${Math.round(maxDens)} m/km` : '—',
+          s: hardestRow ? `${hardestRow.activity_name || hardestRow.date} (${hardestRow.difficulty_label || ''})` : '尚無路線紀錄',
+        },
+      ].map((c) => `
+        <div class="sub-kpi">
+          <div class="sub-kpi-t">${escapeHtml(c.t)}</div>
+          <div class="sub-kpi-v">${escapeHtml(c.v)}</div>
+          <div class="sub-kpi-s">${escapeHtml(c.s)}</div>
+        </div>
+      `).join('');
+
+      // Monthly elevation bar + VAM line chart
+      const monthMap = {};
+      tRows.forEach((r) => {
+        const ym = String(r.date || '').slice(0, 7);
+        if (!ym) return;
+        if (!monthMap[ym]) monthMap[ym] = { elev: 0, vams: [] };
+        monthMap[ym].elev += numOrNull(r.elevation_gain_m) || 0;
+        const vam = numOrNull(r.uphill_vam_mph);
+        if (vam && vam >= 100) monthMap[ym].vams.push(vam);
+      });
+      const monthKeys = Object.keys(monthMap).sort().slice(-12);
+      new Chart(document.getElementById('chart-trail-monthly'), {
+        type: 'bar',
+        data: {
+          labels: monthKeys,
+          datasets: [
+            {
+              type: 'bar',
+              label: '月累積爬升 (m)',
+              data: monthKeys.map((k) => Math.round(monthMap[k].elev)),
+              backgroundColor: 'rgba(6, 182, 212, 0.55)',
+              borderColor: '#06b6d4',
+              borderWidth: 1,
+              yAxisID: 'y',
+            },
+            {
+              type: 'line',
+              label: '上坡平均 VAM (m/h)',
+              data: monthKeys.map((k) => {
+                const arr = monthMap[k].vams;
+                return arr.length ? Math.round(arr.reduce((a, b) => a + b, 0) / arr.length) : null;
+              }),
+              borderColor: '#f59e0b',
+              backgroundColor: '#f59e0b',
+              yAxisID: 'y1',
+              tension: 0.25,
+              pointRadius: 3,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: '#f8fafc' } } },
+          scales: {
+            x: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.12)' } },
+            y: { position: 'left', ticks: { color: '#06b6d4' }, grid: { color: 'rgba(148,163,184,0.12)' } },
+            y1: { position: 'right', ticks: { color: '#f59e0b' }, grid: { drawOnChartArea: false } },
+          },
+        },
+      });
+
+      function renderTrailFiltered(filterKey) {
+        let rows = tRows.slice().reverse();
+        if (filterKey === 'trail_running') {
+          rows = rows.filter((r) => r.activity_type === 'trail_running');
+        } else if (filterKey === 'hiking') {
+          rows = rows.filter((r) => r.activity_type === 'hiking' || r.activity_type === 'walking');
+        } else if (filterKey === 'hilly_run') {
+          rows = rows.filter((r) => r.activity_type !== 'trail_running' && r.activity_type !== 'hiking' && r.activity_type !== 'walking');
+        }
+        const el = document.getElementById('tbl-trail');
+        if (!rows.length) {
+          el.innerHTML = '<div class="meta">此分類尚無活動紀錄</div>';
+          return;
+        }
+        let html = '<table><thead><tr><th>日期</th><th>路線 / 類型</th><th>硬度</th><th>距離 / 爬升</th><th>移動時間</th><th>每+1000m (VAM)</th><th>↑↓心率</th><th>下坡衝擊</th></tr></thead><tbody>';
+        rows.forEach((r) => {
+          const title = r.activity_name ? `${escapeHtml(r.activity_name)}<br/><span style="color:#94a3b8;font-size:11px;">${escapeHtml(r.category_zh || r.activity_type)}</span>` : `${escapeHtml(r.category_zh || r.activity_type)}`;
+          const densTxt = numOrNull(r.elev_density_m_per_km) !== null ? `${Math.round(Number(r.elev_density_m_per_km))} m/km` : '';
+          const diffHtml = `${escapeHtml(r.difficulty_label || '')}<br/><span style="color:#94a3b8;font-size:11px;">${escapeHtml(densTxt)}</span>`;
+          const eqTxt = numOrNull(r.eq_flat_km) !== null ? `等效 ${Number(r.eq_flat_km).toFixed(1)}k` : '';
+          const distHtml = `<b>${escapeHtml(r.distance_km)} km</b> / +${escapeHtml(r.elevation_gain_m)} m<br/><span style="color:#94a3b8;font-size:11px;">${escapeHtml(eqTxt)}｜GAP ${escapeHtml(r.gap_pace_str || '-')}</span>`;
+          const vamVal = numOrNull(r.uphill_vam_mph);
+          const vamHtml = `<b>${escapeHtml(r.time_per_1000m_str || '—')}</b><br/><span style="color:#94a3b8;font-size:11px;">${vamVal ? Math.round(vamVal) + ' m/h' : '-'}</span>`;
+          const upH = numOrNull(r.uphill_avg_hr);
+          const dnH = numOrNull(r.downhill_avg_hr);
+          const hrTxt = (upH || dnH) ? `↑${upH ? Math.round(upH) : '-'} / ↓${dnH ? Math.round(dnH) : '-'}` : '—';
+          const impHtml = `${escapeHtml(r.downhill_impact_label || '—')}<br/><span style="color:#94a3b8;font-size:11px;">後段：${escapeHtml(r.uphill_fatigue_label || '—')}</span>`;
+          html += `<tr><td>${escapeHtml(r.date)}</td><td>${title}</td><td>${diffHtml}</td><td>${distHtml}</td><td>${escapeHtml(r.moving_time_str || '—')}</td><td>${vamHtml}</td><td>${escapeHtml(hrTxt)}</td><td>${impHtml}</td></tr>`;
+        });
+        html += '</tbody></table>';
+        el.innerHTML = html;
+      }
+
+      document.querySelectorAll('#trail-filters .filter-pill').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#trail-filters .filter-pill').forEach((b) => b.classList.toggle('active', b === btn));
+          renderTrailFiltered(btn.dataset.filter);
+        });
+      });
+      renderTrailFiltered('all');
+
+      // Race-Only Automatic Post-Race Review Card
+      const revInfo = briefMap.RACE_REVIEW || {};
+      const revCard = document.getElementById('card-race-review');
+      const revEl = document.getElementById('race-review-body');
+      if (!revInfo.race_name) {
+        revCard.style.display = 'none';
+      } else {
+        revCard.style.display = 'block';
+        const hrNote = revInfo.avg_hr_bpm ? `均心率 ${escapeHtml(revInfo.avg_hr_bpm)} bpm` : '無心率';
+        const driftNote = revInfo.cardiac_drift_pct ? `｜漂移 ${escapeHtml(revInfo.cardiac_drift_pct)}%` : '';
+        revEl.innerHTML = `
+          <div class="rem-item sev-good">
+            <b>${escapeHtml(revInfo.race_name)}</b> (${escapeHtml(revInfo.race_date)})｜完賽 <b>${escapeHtml(revInfo.actual_km)} km</b> / +${escapeHtml(revInfo.elev_m || 0)} m｜耗時 <b>${escapeHtml(revInfo.duration_str)}</b><br/>
+            配速 ${escapeHtml(revInfo.actual_pace_str)}（GAP ${escapeHtml(revInfo.gap_pace_str)}）｜${hrNote}${driftNote}<br/>
+            <span style="color:#94a3b8;">👉 ${escapeHtml(revInfo.verdict || '')}</span>
+          </div>
+        `;
+      }
+
+      // Coach Concise Reminders
+      const remEl = document.getElementById('coach-reminders');
+      const remRows = data.reminders || [];
+      if (!remRows.length) {
+        remEl.innerHTML = '<div class="meta">尚無精簡提醒（請由本機執行最新同步推送）</div>';
+      } else {
+        remEl.innerHTML = remRows.map((r) => `
+          <div class="rem-item sev-${escapeHtml(r.severity || 'info')}">
+            ${escapeHtml(r.icon)} <b>[${escapeHtml(r.tag)}]</b> ${escapeHtml(r.summary)}<br/>
+            <span style="color:#94a3b8;">👉 ${escapeHtml(r.action)}</span>
+          </div>
+        `).join('');
+      }
+
+      // Race Calendar (sorted chronologically, color-coded by A/B/C priority)
+      const raceEl = document.getElementById('tbl-races');
+      const rRows = (data.races || []).slice().sort((a, b) => String(a.race_date || '').localeCompare(String(b.race_date || '')));
+      if (!rRows.length) {
+        raceEl.innerHTML = '<div class="meta">尚無賽事清單資料</div>';
+      } else {
+        const rCols = [
+          { key: 'priority_label', label: '優先級' },
+          { key: 'race_date', label: '日期' },
+          { key: 'days_to_race', label: '倒數' },
+          { key: 'race_name', label: '賽事名稱' },
+          { key: 'distance_km', label: '距離(km)' },
+          { key: 'elevation_gain_m', label: '爬升(m)' },
+          { key: 'goal_note', label: '目標為何' },
+        ];
+        let rHtml = '<table><thead><tr>' + rCols.map((c) => `<th>${escapeHtml(c.label)}</th>`).join('') + '</tr></thead><tbody>';
+        rRows.forEach((r) => {
+          const prio = String(r.priority || 'B').trim().toUpperCase();
+          const dNum = Number(r.days_to_race);
+          const countdownTxt = Number.isFinite(dNum) ? (dNum > 0 ? `${dNum} 天` : (dNum === 0 ? '今日' : `已結束`)) : '-';
+          rHtml += `<tr class="prio-${escapeHtml(prio)}">` + rCols.map((c) => {
+            if (c.key === 'days_to_race') return `<td>${escapeHtml(countdownTxt)}</td>`;
+            const v = r[c.key];
+            return `<td>${escapeHtml(v === '' || v === null || v === undefined ? '-' : v)}</td>`;
+          }).join('') + '</tr>';
+        });
+        rHtml += '</tbody></table>';
+        raceEl.innerHTML = rHtml;
+      }
+
+      // Weekly Compliance Progress Bars + Running vs Cross-Training Load
+      const wInfo = briefMap.WEEKLY || {};
+      const progEl = document.getElementById('weekly-progress');
+      if (wInfo.week_label) {
+        const kmPct = Math.min(100, Math.max(0, Number(wInfo.km_pct || 0)));
+        const elevPct = Math.min(100, Math.max(0, Number(wInfo.elev_pct || 0)));
+        progEl.innerHTML = `
+          <div class="prog-grid">
+            <div class="prog-box">
+              <div class="prog-lbl"><span>本週跑量 (${escapeHtml(wInfo.week_label)})</span><span>${escapeHtml(wInfo.actual_run_km)} / ${escapeHtml(wInfo.target_km)} km (${Math.round(Number(wInfo.km_pct || 0))}%)</span></div>
+              <div class="prog-bar"><div class="prog-fill" style="width:${kmPct}%"></div></div>
+              <div class="prog-sub">已完成 ${escapeHtml(wInfo.actual_run_count)} / ${escapeHtml(wInfo.target_run_days)} 次跑步</div>
+            </div>
+            <div class="prog-box">
+              <div class="prog-lbl"><span>本週累積爬升</span><span>+${escapeHtml(wInfo.actual_elev_m)} / +${escapeHtml(wInfo.target_elev_m)} m (${Math.round(Number(wInfo.elev_pct || 0))}%)</span></div>
+              <div class="prog-bar"><div class="prog-fill" style="width:${elevPct}%;background:var(--amber);"></div></div>
+              <div class="prog-sub">含跑步與登山健行爬升</div>
+            </div>
+            <div class="prog-box">
+              <div class="prog-lbl"><span>本週負荷來源拆解</span><span>交叉佔 ${escapeHtml(wInfo.cross_load_pct)}%</span></div>
+              <div class="prog-sub" style="margin-top:0;">跑步負荷 ${escapeHtml(wInfo.run_load)}｜交叉負荷 ${escapeHtml(wInfo.cross_load)}（${escapeHtml(wInfo.cross_types_str || '無')}）</div>
+            </div>
+          </div>
+        `;
+      } else {
+        progEl.innerHTML = '';
+      }
+
+      // Weekly Plan (chronological, highlight today)
+      const nowD = new Date();
+      const todayIso = `${nowD.getFullYear()}-${String(nowD.getMonth() + 1).padStart(2, '0')}-${String(nowD.getDate()).padStart(2, '0')}`;
+      const planEl = document.getElementById('tbl-plan');
+      const pRows = data.plan || [];
+      if (!pRows.length) {
+        planEl.innerHTML = '<div class="meta">尚無課表資料</div>';
+      } else {
+        const pCols = [
+          { key: 'date', label: '日期' },
+          { key: 'weekday', label: '星期' },
+          { key: 'workout_title', label: '課表' },
+          { key: 'hr_bpm_range', label: '心率目標' },
+          { key: 'target_gap_pace', label: '參考GAP' },
+          { key: 'auto_reg_status', label: '調節' },
+        ];
+        let pHtml = '<table><thead><tr>' + pCols.map((c) => `<th>${escapeHtml(c.label)}</th>`).join('') + '</tr></thead><tbody>';
+        pRows.forEach((r) => {
+          const isToday = String(r.date || '') === todayIso;
+          pHtml += `<tr class="${isToday ? 'is-today' : ''}">` + pCols.map((c) => {
+            const val = escapeHtml(r[c.key] === '' ? '-' : r[c.key]);
+            if (c.key === 'date' && isToday) return `<td>${val}<span class="today-pill">今日</span></td>`;
+            return `<td>${val}</td>`;
+          }).join('') + '</tr>';
+        });
+        pHtml += '</tbody></table>';
+        planEl.innerHTML = pHtml;
+      }
+
+      // Race Pacing (grouped cleanly into A-Race summary + B-Race tiers + splits)
+      const pacRows = data.pacing || [];
+      const pacCard = document.getElementById('card-pacing');
+      const pacEl = document.getElementById('tbl-pacing');
+      if (!pacRows.length) {
+        pacCard.style.display = 'none';
+      } else {
+        pacCard.style.display = 'block';
+        let pacHtml = '';
+        const aRows = pacRows.filter((r) => r.section === 'A_SUMMARY');
+        aRows.forEach((r) => {
+          pacHtml += `<div class="rem-item sev-info" style="margin-bottom:10px;">
+            🏆 <b>主目標：${escapeHtml(r.race_name)}</b>｜巡航 GAP <b>${escapeHtml(r.pace)}</b>（${escapeHtml(r.hr_target)}）<br/>
+            <span style="color:#94a3b8;">${escapeHtml(r.finish_or_cue)}</span>
+          </div>`;
+        });
+
+        const bTiers = pacRows.filter((r) => r.section === 'B_TIER');
+        if (bTiers.length) {
+          const bName = bTiers[0].race_name || '近期賽事';
+          pacHtml += `<div style="font-weight:700;font-size:13px;margin:8px 0 6px;">🏁 ${escapeHtml(bName)} — A / B / C 完賽目標階梯</div>`;
+          pacHtml += '<div class="table-wrap"><table><thead><tr><th>策略目標</th><th>目標配速</th><th>心率區間</th><th>預估完賽</th></tr></thead><tbody>';
+          bTiers.forEach((r) => {
+            pacHtml += '<tr>' +
+              `<td>${escapeHtml(r.label)}</td>` +
+              `<td><b>${escapeHtml(r.pace)}</b></td>` +
+              `<td>${escapeHtml(r.hr_target)}</td>` +
+              `<td>${escapeHtml(r.finish_or_cue)}</td>` +
+              '</tr>';
+          });
+          pacHtml += '</tbody></table></div>';
+        }
+
+        const bSplits = pacRows.filter((r) => r.section === 'B_SPLIT');
+        if (bSplits.length) {
+          const sName = bSplits[0].race_name || '近期賽事';
+          pacHtml += `<div style="font-weight:700;font-size:13px;margin:12px 0 6px;">📍 ${escapeHtml(sName)} — 分段配速執行策略</div>`;
+          pacHtml += '<div class="table-wrap"><table><thead><tr><th>賽道區段</th><th>目標配速</th><th>心率上限</th><th>執行重點</th></tr></thead><tbody>';
+          bSplits.forEach((r) => {
+            pacHtml += '<tr>' +
+              `<td>${escapeHtml(r.label)}</td>` +
+              `<td><b>${escapeHtml(r.pace)}</b></td>` +
+              `<td>${escapeHtml(r.hr_target)}</td>` +
+              `<td>${escapeHtml(r.finish_or_cue)}</td>` +
+              '</tr>';
+          });
+          pacHtml += '</tbody></table></div>';
+        }
+        pacEl.innerHTML = pacHtml;
+      }
+
+      // Coach Insights
+      const insEl = document.getElementById('coach-insights');
+      const insRows = data.insights || [];
+      if (!insRows.length) {
+        insEl.innerHTML = '<div class="meta">尚無診斷資料</div>';
+      } else {
+        insEl.innerHTML = insRows.map((ins) => `
+          <div style="border-left: 3px solid ${ins.severity === 'warning' || ins.severity === 'alert' ? '#f59e0b' : '#10b981'}; padding: 6px 10px; margin-bottom: 10px; background: rgba(15,23,42,0.6); border-radius: 6px;">
+            <div style="font-weight:700; font-size:13px; margin-bottom:4px;">[${escapeHtml(ins.category)}] ${escapeHtml(ins.title)}</div>
+            <div style="color:#94a3b8; font-size:12px; margin-bottom:4px;">${escapeHtml(ins.detail)}</div>
+            <div style="color:#e2e8f0; font-size:12px;">👉 ${escapeHtml(ins.action)}</div>
+          </div>
+        `).join('');
+      }
+    }
+
+    google.script.run
+      .withSuccessHandler(onDataLoaded)
+      .withFailureHandler((err) => {
+        document.getElementById('loading').textContent = '載入失敗：' + err;
+      })
+      .getDashboardData();
+  </script>
+</body>
+</html>

@@ -1,0 +1,51 @@
+# === Secrets & OAuth Tokens ===
+.env
+.env.*
+!.env.example
+.garmin_tokens/
+*.pem
+*.key
+
+# === Personal Health, Activity & GPS Data ===
+data/raw/activities/*
+!data/raw/activities/.gitkeep
+data/raw/fit/*
+!data/raw/fit/.gitkeep
+data/raw/daily/*
+!data/raw/daily/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+data/raw/*.json
+data/user_profile.json
+
+# Global safety net for GPS/telemetry and columnar exports
+*.fit
+*.gpx
+*.tcx
+*.parquet
+
+# === Generated Reports & Figures (may contain personal routes/HR) ===
+reports/*
+!reports/.gitkeep
+!reports/figures/
+reports/figures/*
+!reports/figures/.gitkeep
+
+# === Python / Virtual Environments / Caches ===
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# === IDE & OS & Logs ===
+logs/
+*.log
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
