@@ -4,6 +4,24 @@
 
 ---
 
+## 介面預覽（Demo）
+
+> 以下圖片皆由 [`scripts/generate_demo_images.py`](scripts/generate_demo_images.py) 使用 **100% 合成去識別化數據** 生成，未包含任何真實訓練紀錄或 GPS 軌跡。
+
+### 1. 訓練負荷與 EWMA ACWR 監控（Goal 1）
+![EWMA ACWR 訓練負荷監控](docs/images/demo_load_acwr.png)
+
+### 2. 有氧效率 EF(GAP)、心率漂移與 `%LTHR` 強度極化（Goal 2）
+![EF 與心率漂移趨勢](docs/images/demo_economy_ef.png)
+
+### 3. 越野跑與登山健行 — Minetti GAP、爬升耗時與坡度心率反應（Goal 3）
+![越野與健行指標分析](docs/images/demo_trail_gap.png)
+
+### 4. 自適應教練課表 × 手機 GAS 速覽 Web App `v2.4.0`
+![雙軌儀表板與手機版預覽](docs/images/demo_coach_mobile.png)
+
+---
+
 ## 核心功能與分析架構
 
 1. **訓練負荷與恢復監控（Goal 1）**
@@ -122,6 +140,8 @@ Copy-Item .env.example .env
 ```text
 GarminDataDashboard/
 ├── app.py                     # Track A：Streamlit 互動式運動量化分析 App
+├── docs/
+│   └── images/                # README 用去識別化合成 Demo 預覽圖（可由 generate_demo_images.py 重建）
 ├── gas/                       # Track B：Google Apps Script 後端、手機端 Web App 與部署指南
 │   ├── Code.gs
 │   ├── Index.html
