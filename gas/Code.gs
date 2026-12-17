@@ -1,11 +1,11 @@
 /**
  * Track B: Google Apps Script Webhook, Mobile Web App & Daily Briefing
- * Version: v2.4.0 (2026-12-17)
+ * Version: v2.5.0 (2026-12-17)
  * Bind this script to a Google Sheet (Extensions -> Apps Script).
  * Set Script Property `SYNC_SECRET` before deploying as Web App.
  */
 
-const GAS_CODE_VERSION = 'v2.4.0';
+const GAS_CODE_VERSION = 'v2.5.0';
 const GAS_UPDATED_AT = '2026-12-17';
 
 const SHEET_NAMES = {

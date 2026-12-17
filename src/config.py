@@ -11,6 +11,8 @@ from typing import Any
 
 from dotenv import load_dotenv
 
+from src.i18n import normalize_lang
+
 USER_PROFILE_REL_PATH = Path("data") / "user_profile.json"
 
 DEFAULT_FETCH_START_DATE = date(2025, 1, 1)
@@ -231,6 +233,7 @@ class Settings:
     race_goal: RaceGoalConfig = field(default_factory=RaceGoalConfig)
     gas_webhook_url: str | None = None
     gas_sync_secret: str | None = field(default=None, repr=False)
+    language: str = "zh"
 
     @property
     def processed_fit_records_dir(self) -> Path:
@@ -350,7 +353,8 @@ def load_settings(
     )
 
     data_raw_dir = root / "data" / "raw"
-    athlete, race_goal = _apply_user_profile_overlay(
+    default_lang = normalize_lang(os.getenv("APP_LANGUAGE"))
+    athlete, race_goal, active_lang = _apply_user_profile_overlay(
         profile_path=root / USER_PROFILE_REL_PATH,
         athlete=AthleteConfig(
             lthr_bpm=lthr_bpm,
@@ -368,6 +372,7 @@ def load_settings(
             b_race_date=b_race_date,
             b_race_distance_km=b_race_distance_km,
         ),
+        default_language=default_lang,
     )
     return Settings(
         project_root=root,
@@ -388,6 +393,7 @@ def load_settings(
         race_goal=race_goal,
         gas_webhook_url=_clean_optional_str(os.getenv("GAS_WEBHOOK_URL")),
         gas_sync_secret=_clean_optional_str(os.getenv("GAS_SYNC_SECRET")),
+        language=active_lang,
     )
 
 
@@ -406,10 +412,21 @@ def save_user_profile(
     project_root: Path,
     athlete: AthleteConfig,
     race_goal: RaceGoalConfig,
+    language: str | None = None,
 ) -> Path:
-    """Atomically persist non-secret physiological, multi-race, and schedule settings to `data/user_profile.json`."""
+    """Atomically persist non-secret physiological, multi-race, schedule, and language settings."""
     profile_path = project_root.resolve() / USER_PROFILE_REL_PATH
     profile_path.parent.mkdir(parents=True, exist_ok=True)
+
+    resolved_lang: str | None = normalize_lang(language) if language is not None else None
+    if resolved_lang is None and profile_path.is_file():
+        try:
+            existing = json.loads(profile_path.read_text(encoding="utf-8"))
+            if isinstance(existing, dict) and existing.get("language"):
+                resolved_lang = normalize_lang(str(existing["language"]))
+        except (OSError, json.JSONDecodeError):
+            pass
+
     sched = race_goal.schedule
     raw_run_days = (
         race_goal.run_days_per_week
@@ -418,6 +435,7 @@ def save_user_profile(
     )
     run_days = max(3, min(6, int(raw_run_days)))
     payload: dict[str, Any] = {
+        "language": resolved_lang or "zh",
         "athlete": {
             "lthr_bpm": float(athlete.lthr_bpm),
             "max_hr_bpm": float(athlete.max_hr_bpm),
@@ -489,16 +507,21 @@ def _apply_user_profile_overlay(
     profile_path: Path,
     athlete: AthleteConfig,
     race_goal: RaceGoalConfig,
-) -> tuple[AthleteConfig, RaceGoalConfig]:
+    default_language: str = "zh",
+) -> tuple[AthleteConfig, RaceGoalConfig, str]:
     """Overlay non-secret user profile JSON onto `.env`/default AthleteConfig & RaceGoalConfig."""
+    active_lang = normalize_lang(default_language)
     if not profile_path.is_file():
-        return athlete, race_goal
+        return athlete, race_goal, active_lang
     try:
         raw = json.loads(profile_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
-        return athlete, race_goal
+        return athlete, race_goal, active_lang
     if not isinstance(raw, dict):
-        return athlete, race_goal
+        return athlete, race_goal, active_lang
+
+    if raw.get("language"):
+        active_lang = normalize_lang(str(raw["language"]))
 
     athlete_ov = raw.get("athlete")
     if isinstance(athlete_ov, dict):
@@ -552,7 +575,7 @@ def _apply_user_profile_overlay(
                 )
             )
         if parsed_events:
-            return athlete, build_race_goal_from_events(parsed_events, schedule=schedule)
+            return athlete, build_race_goal_from_events(parsed_events, schedule=schedule), active_lang
 
     if isinstance(race_ov, dict):
         r_name = _clean_optional_str(str(race_ov["race_name"])) if "race_name" in race_ov and race_ov["race_name"] is not None else None
@@ -595,7 +618,7 @@ def _apply_user_profile_overlay(
             schedule=schedule,
         )
 
-    return athlete, race_goal
+    return athlete, race_goal, active_lang
 
 
 def ensure_directories(settings: Settings) -> None:

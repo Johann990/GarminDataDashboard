@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -475,3 +476,19 @@ def test_post_race_review_triggers_only_for_completed_scheduled_race():
     assert review["actual_km"] == pytest.approx(21.2)
     assert review["duration_str"] == "1h 43m"
     assert review["cardiac_drift_pct"] == pytest.approx(4.2)
+
+
+def test_language_preference_persistence(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.delenv("APP_LANGUAGE", raising=False)
+    athlete = AthleteConfig(lthr_bpm=165.0, max_hr_bpm=177.0, resting_hr_bpm=44.0)
+    goal = build_race_goal_from_events(
+        [RaceEvent("Demo 50K", date(2027, 3, 6), 50.0, 2500.0, "A", "")],
+        as_of=date(2026, 12, 17),
+    )
+    save_user_profile(tmp_path, athlete, goal, language="en")
+    reloaded = load_settings(project_root=tmp_path)
+    assert reloaded.language == "en"
+
+    save_user_profile(tmp_path, athlete, goal, language="zh")
+    reloaded_zh = load_settings(project_root=tmp_path)
+    assert reloaded_zh.language == "zh"

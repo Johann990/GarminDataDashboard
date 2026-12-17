@@ -8,6 +8,7 @@ from typing import Any
 import pandas as pd
 
 from src.config import AthleteConfig, RaceGoalConfig
+from src.i18n import normalize_lang
 from src.viz.theme import format_pace_str
 
 RUNNING_TYPES = {"running", "track_running", "trail_running"}
@@ -19,12 +20,27 @@ _ACWR_ZONE_ZH: dict[str, str] = {
     "high_risk": "高負荷風險區",
 }
 
+_ACWR_ZONE_EN: dict[str, str] = {
+    "undertrained": "Low Load (Taper / Base)",
+    "optimal": "Optimal Sweet Spot",
+    "caution": "Caution (Rapid Ramp)",
+    "high_risk": "High Overload Risk",
+}
+
 _HRV_STATUS_ZH: dict[str, str] = {
     "BALANCED": "平衡良好",
     "UNBALANCED": "偏低失衡",
     "LOW": "明顯偏低",
     "POOR": "疲勞警戒",
     "NO_BASELINE": "建立基線中",
+}
+
+_HRV_STATUS_EN: dict[str, str] = {
+    "BALANCED": "Balanced",
+    "UNBALANCED": "Unbalanced",
+    "LOW": "Low",
+    "POOR": "Poor",
+    "NO_BASELINE": "Building Baseline",
 }
 
 _SPORT_LABEL_ZH: dict[str, str] = {
@@ -39,28 +55,48 @@ _SPORT_LABEL_ZH: dict[str, str] = {
 }
 
 
+def translate_acwr_zone(zone: str | None, lang: str = "zh") -> str:
+    """Translate internal ACWR zone code into `'zh'` or `'en'`."""
+    key = str(zone or "").strip().lower()
+    if normalize_lang(lang) == "en":
+        return _ACWR_ZONE_EN.get(key, "Building" if not key or key == "n/a" else key.title())
+    return _ACWR_ZONE_ZH.get(key, "建立中" if not key or key == "n/a" else key)
+
+
 def translate_acwr_zone_zh(zone: str | None) -> str:
     """Translate internal ACWR zone code into plain Traditional Chinese."""
-    key = str(zone or "").strip().lower()
-    return _ACWR_ZONE_ZH.get(key, "建立中" if not key or key == "n/a" else key)
+    return translate_acwr_zone(zone, lang="zh")
+
+
+def translate_hrv_status(status: str | None, lang: str = "zh") -> str:
+    """Translate Garmin HRV status code into `'zh'` or `'en'`."""
+    key = str(status or "").strip().upper()
+    if normalize_lang(lang) == "en":
+        return _HRV_STATUS_EN.get(key, "N/A" if not key else key)
+    return _HRV_STATUS_ZH.get(key, "N/A" if not key else key)
 
 
 def translate_hrv_status_zh(status: str | None) -> str:
     """Translate Garmin HRV status code into plain Traditional Chinese."""
-    key = str(status or "").strip().upper()
-    return _HRV_STATUS_ZH.get(key, "N/A" if not key else key)
+    return translate_hrv_status(status, lang="zh")
+
+
+def translate_recovery_flag(flag: str | None, lang: str = "zh") -> tuple[str, str, str]:
+    """Return `(icon, label, tone)` for recovery flag `'green' | 'yellow' | 'red'`."""
+    key = str(flag or "").strip().lower()
+    is_en = normalize_lang(lang) == "en"
+    if key == "red":
+        return ("🔴", "Red Caution (Deload / Rest)" if is_en else "紅燈保護（建議減量／休養）", "red")
+    if key == "yellow":
+        return ("🟡", "Yellow Caution (Stay Z1–Z2)" if is_en else "黃燈偏勞（守住 Z1–Z2 打底）", "amber")
+    if key == "green":
+        return ("🟢", "Green Ready (On Plan)" if is_en else "綠燈良好（可依課表推進）", "green")
+    return ("⚪", "Building Baseline" if is_en else "指標建立中", "neutral")
 
 
 def translate_recovery_flag_zh(flag: str | None) -> tuple[str, str, str]:
-    """Return `(icon, label, tone)` for recovery flag `'green' | 'yellow' | 'red'`."""
-    key = str(flag or "").strip().lower()
-    if key == "red":
-        return ("🔴", "紅燈保護（建議減量／休養）", "red")
-    if key == "yellow":
-        return ("🟡", "黃燈偏勞（守住 Z1–Z2 打底）", "amber")
-    if key == "green":
-        return ("🟢", "綠燈良好（可依課表推進）", "green")
-    return ("⚪", "指標建立中", "neutral")
+    """Backward-compatible wrapper returning Traditional Chinese recovery status."""
+    return translate_recovery_flag(flag, lang="zh")
 
 
 def format_duration_hm(seconds: Any) -> str:
@@ -81,12 +117,15 @@ def build_today_action_card(
     load_df: pd.DataFrame,
     weekly_df: pd.DataFrame,
     today_date: date | None = None,
+    lang: str = "zh",
 ) -> dict[str, Any]:
     """Build today's body readiness + workout action banner."""
+    norm_lang = normalize_lang(lang)
+    is_en = norm_lang == "en"
     ref_today = today_date or date.today()
     today_iso = ref_today.isoformat()
 
-    icon, status_label, tone = ("⚪", "指標建立中", "neutral")
+    icon, status_label, tone = translate_recovery_flag(None, lang=norm_lang)
     detail_parts: list[str] = []
     if not load_df.empty and "date" in load_df.columns:
         ld = load_df.copy()
@@ -94,21 +133,23 @@ def build_today_action_card(
         ld = ld.dropna(subset=["date"]).sort_values("date")
         if not ld.empty:
             last = ld.iloc[-1]
-            icon, status_label, tone = translate_recovery_flag_zh(last.get("recovery_flag"))
+            icon, status_label, tone = translate_recovery_flag(last.get("recovery_flag"), lang=norm_lang)
             acwr = last.get("ewma_acwr")
             hrv = last.get("hrv_last_night_avg")
-            hrv_zh = translate_hrv_status_zh(last.get("hrv_status"))
+            hrv_lbl = translate_hrv_status(last.get("hrv_status"), lang=norm_lang)
             rhr = last.get("resting_hr")
             rhr_delta = last.get("rhr_delta_bpm")
             if pd.notna(acwr):
                 detail_parts.append(f"ACWR {float(acwr):.2f}")
             if pd.notna(hrv):
-                detail_parts.append(f"HRV {float(hrv):.0f} ms（{hrv_zh}）")
+                detail_parts.append(f"HRV {float(hrv):.0f} ms ({hrv_lbl})" if is_en else f"HRV {float(hrv):.0f} ms（{hrv_lbl}）")
             if pd.notna(rhr):
                 delta_txt = f" ({float(rhr_delta):+.1f})" if pd.notna(rhr_delta) else ""
-                detail_parts.append(f"靜息 {float(rhr):.0f} bpm{delta_txt}")
+                detail_parts.append(f"RHR {float(rhr):.0f} bpm{delta_txt}" if is_en else f"靜息 {float(rhr):.0f} bpm{delta_txt}")
 
-    status_detail = "｜".join(detail_parts) if detail_parts else "尚未同步今日恢復指標"
+    status_detail = (" | " if is_en else "｜").join(detail_parts) if detail_parts else (
+        "No daily readiness synced yet" if is_en else "尚未同步今日恢復指標"
+    )
 
     chosen_row: pd.Series | None = None
     is_exact = False

@@ -1,3 +1,5 @@
+🌐 **繁體中文** | [English](README.en.md)
+
 # Garmin Connect 運動數據量化分析與自適應備賽系統
 
 一個專為路跑、越野跑（Trail Running）與登山健行者打造的**本機優先（Local-First）運動數據分析與自適應教練儀表板**。透過 Python 增量下載與解析 Garmin 原始 `.fit` 二進位檔（1Hz 時間序列）與每日健康指標，提供超越原廠 App 限制的深度量化診斷、自適應課表，以及可選擇同步至 Google Sheets / Google Apps Script（GAS）的手機端行動速覽。
@@ -17,7 +19,7 @@
 ### 3. 越野跑與登山健行 — Minetti GAP、爬升耗時與坡度心率反應（Goal 3）
 ![越野與健行指標分析](docs/images/demo_trail_gap.png)
 
-### 4. 自適應教練課表 × 手機 GAS 速覽 Web App `v2.4.0`
+### 4. 自適應教練課表 × 手機 GAS 速覽 Web App `v2.5.0`
 ![雙軌儀表板與手機版預覽](docs/images/demo_coach_mobile.png)
 
 ---
@@ -78,7 +80,7 @@ pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
-編輯 `.env`，填入 `GARMIN_EMAIL`、`GARMIN_PASSWORD`，以及選用的個人 `ATHLETE_LTHR_BPM` / `ATHLETE_MAX_HR_BPM` / `ATHLETE_RESTING_HR_BPM`（之後賽事與目標也可直接在 App 介面編輯並存於 `data/user_profile.json`）。
+編輯 `.env`，填入 `GARMIN_EMAIL`、`GARMIN_PASSWORD`，以及選用的個人 `ATHLETE_LTHR_BPM` / `ATHLETE_MAX_HR_BPM` / `ATHLETE_RESTING_HR_BPM` / `APP_LANGUAGE`（介面語言可在側邊欄切換 `繁體中文 / English`，賽事與目標也可直接在 App 編輯並存於 `data/user_profile.json`）。
 
 ### 3. 初次登入 Garmin（處理 MFA / 2FA 驗證）
 
@@ -114,8 +116,8 @@ Copy-Item .env.example .env
   - 自動註冊 Windows 工作排程 `GarminDataPipeline`，每天 `07:30` 在背景執行 `--non-interactive --push-gas`（支援開機補跑 `StartWhenAvailable`）。
   - 自動於桌面建立 **`Garmin 運動分析.lnk`** 捷徑。
 - **`relogin_garmin.bat`**：若未來 OAuth Token 過期，雙擊即可重跑 `scripts/auth_login.py --reset`。
-- **`START_HERE.md`**：給日常使用者看的 1 頁極簡速查卡。
-- **Google Sheets / Apps Script（Track B，`v2.4.0`）**：詳細 5 步驟部署教學請見 [`gas/SETUP_GUIDE.md`](gas/SETUP_GUIDE.md)。
+- **`START_HERE.md`**：給日常使用者看的 1 頁極簡速查卡（[English version](START_HERE.en.md)）。
+- **Google Sheets / Apps Script（Track B，`v2.5.0`）**：支援右上角 `🌐 EN / 繁中` 即時切換，詳細 5 步驟部署教學請見 [`gas/SETUP_GUIDE.md`](gas/SETUP_GUIDE.md)（[English guide](gas/SETUP_GUIDE.en.md)）。
 
 ---
 
@@ -149,6 +151,7 @@ GarminDataDashboard/
 ├── scripts/                   # 各階段獨立 CLI 與一鍵自動排程管線
 ├── src/
 │   ├── config.py              # 設定載入與非機密 data/user_profile.json 持久化
+│   ├── i18n.py                # 繁體中文 / English 雙語詞庫與轉換輔助
 │   ├── pipeline.py            # 端到端管線編排（含 Rate Limit 與非互動保護）
 │   ├── fetch/                 # Garmin Connect API 增量下載與速率控制
 │   ├── parsers/               # .fit 1Hz 二進位解碼與每日健康 JSON 解析

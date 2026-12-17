@@ -13,12 +13,13 @@ from plotly.offline import get_plotlyjs
 
 from src.coach.summary import (
     format_duration_hm,
-    translate_acwr_zone_zh,
-    translate_hrv_status_zh,
-    translate_recovery_flag_zh,
+    translate_acwr_zone,
+    translate_hrv_status,
+    translate_recovery_flag,
 )
 from src.config import AthleteConfig, Settings
 from src.fetch.rate_limit import write_bytes_atomic
+from src.i18n import normalize_lang
 from src.viz.charts_economy import (
     build_ef_drift_chart,
     build_hr_zone_mix_chart,
@@ -57,8 +58,11 @@ def compute_kpi_cards(
     econ_df: pd.DataFrame,
     trail_df: pd.DataFrame,
     athlete: AthleteConfig,
+    lang: str = "zh",
 ) -> list[dict[str, str]]:
-    """Compute 6 executive KPI cards summarizing all three analytics goals."""
+    """Compute 6 executive KPI cards summarizing all three analytics goals (`zh` or `en`)."""
+    norm_lang = normalize_lang(lang)
+    is_en = norm_lang == "en"
     cards: list[dict[str, str]] = []
 
     # 1. EWMA ACWR
@@ -89,12 +93,16 @@ def compute_kpi_cards(
 
     cards.append(
         {
-            "title": "EWMA 急慢性負荷比 (ACWR)",
+            "title": "EWMA Workload Ratio (ACWR)" if is_en else "EWMA 急慢性負荷比 (ACWR)",
             "value": f"{acwr_val:.2f}" if acwr_val is not None else "N/A",
             "sub": (
-                f"{translate_acwr_zone_zh(acwr_zone)} | 急性 {acute_val:.0f} / 慢性 {chronic_val:.0f}"
+                (
+                    f"{translate_acwr_zone(acwr_zone, lang=norm_lang)} | Acute {acute_val:.0f} / Chronic {chronic_val:.0f}"
+                    if is_en
+                    else f"{translate_acwr_zone(acwr_zone, lang=norm_lang)} | 急性 {acute_val:.0f} / 慢性 {chronic_val:.0f}"
+                )
                 if acute_val is not None and chronic_val is not None
-                else "累積滿 28 天日曆負荷後顯示"
+                else ("Requires 28d calendar load" if is_en else "累積滿 28 天日曆負荷後顯示")
             ),
             "tone": acwr_tone,
         }
@@ -106,17 +114,25 @@ def compute_kpi_cards(
     hrv_status = _latest_valid(load_df, "hrv_status")
     sleep_val = _latest_valid(load_df, "sleep_score")
     flag_val = _latest_valid(load_df, "recovery_flag")
-    flag_icon, _, rec_tone = translate_recovery_flag_zh(str(flag_val) if flag_val is not None else None)
-    flag_short = {"green": "綠燈", "amber": "黃燈", "red": "紅燈"}.get(rec_tone, "建立中")
-    hrv_zh = translate_hrv_status_zh(str(hrv_status) if hrv_status is not None else None)
+    flag_icon, _, rec_tone = translate_recovery_flag(str(flag_val) if flag_val is not None else None, lang=norm_lang)
+    flag_short = (
+        {"green": "Green", "amber": "Yellow", "red": "Red"}.get(rec_tone, "Baseline")
+        if is_en
+        else {"green": "綠燈", "amber": "黃燈", "red": "紅燈"}.get(rec_tone, "建立中")
+    )
+    hrv_lbl = translate_hrv_status(str(hrv_status) if hrv_status is not None else None, lang=norm_lang)
     cards.append(
         {
-            "title": "最新恢復燈號與 HRV",
+            "title": "Recovery Flag & HRV" if is_en else "最新恢復燈號與 HRV",
             "value": f"{flag_icon} {flag_short}" + (f" · HRV {float(hrv_val):.0f} ms" if hrv_val is not None else ""),
             "sub": (
-                f"HRV {hrv_zh} | 靜息 {float(rhr_val):.0f} bpm | 睡眠 {float(sleep_val):.0f}"
+                (
+                    f"HRV {hrv_lbl} | RHR {float(rhr_val):.0f} bpm | Sleep {float(sleep_val):.0f}"
+                    if is_en
+                    else f"HRV {hrv_lbl} | 靜息 {float(rhr_val):.0f} bpm | 睡眠 {float(sleep_val):.0f}"
+                )
                 if rhr_val is not None and sleep_val is not None
-                else "補抓每日健康指標後顯示完整恢復監控"
+                else ("Sync daily metrics for readiness" if is_en else "補抓每日健康指標後顯示完整恢復監控")
             ),
             "tone": rec_tone if rec_tone in {"green", "amber", "red"} else "cyan",
         }
@@ -147,15 +163,19 @@ def compute_kpi_cards(
     if drift_val is not None:
         drift_tone = "green" if drift_val < 5.0 else ("amber" if drift_val <= 8.0 else "red")
 
-    pace_note = f"穩氧約 {z2_pace_val} | " if z2_pace_val and z2_pace_val != "N/A" else ""
+    pace_note = (f"Easy ~{z2_pace_val} | " if is_en else f"穩氧約 {z2_pace_val} | ") if z2_pace_val and z2_pace_val != "N/A" else ""
     cards.append(
         {
-            "title": "近 90 日有氧效率 EF(GAP)",
+            "title": "90d Aerobic Efficiency EF(GAP)" if is_en else "近 90 日有氧效率 EF(GAP)",
             "value": f"{ef_val:.2f}" if ef_val is not None else "N/A",
             "sub": (
-                f"{pace_note}漂移 {drift_val:.1f}%（{steady_cnt} 場）"
+                (
+                    f"{pace_note}Drift {drift_val:.1f}% ({steady_cnt} runs)"
+                    if is_en
+                    else f"{pace_note}漂移 {drift_val:.1f}%（{steady_cnt} 場）"
+                )
                 if drift_val is not None
-                else "尚無足夠穩定有氧跑資料"
+                else ("Insufficient steady aerobic runs" if is_en else "尚無足夠穩定有氧跑資料")
             ),
             "tone": drift_tone,
         }
@@ -179,12 +199,16 @@ def compute_kpi_cards(
 
     cards.append(
         {
-            "title": "近 90 日跑姿經濟性中位數",
+            "title": "90d Running Mechanics" if is_en else "近 90 日跑姿經濟性中位數",
             "value": f"{cad_val:.0f} spm" if cad_val is not None else "N/A",
             "sub": (
-                f"觸地 {gct_val:.0f} ms | 垂直振幅 {vo_val:.1f} mm"
+                (
+                    f"GCT {gct_val:.0f} ms | VO {vo_val:.1f} mm"
+                    if is_en
+                    else f"觸地 {gct_val:.0f} ms | 垂直振幅 {vo_val:.1f} mm"
+                )
                 if gct_val is not None and vo_val is not None
-                else "無進階動態欄位"
+                else ("No advanced dynamics fields" if is_en else "無進階動態欄位")
             ),
             "tone": "cyan",
         }
@@ -204,15 +228,19 @@ def compute_kpi_cards(
                 vam_val = float(hilly["uphill_vam_mph"].median())
 
     time_1k = format_duration_hm((1000.0 / vam_val) * 3600.0) if vam_val is not None and vam_val >= 100.0 else None
-    time_note = f"每+1000m 約 {time_1k} | " if time_1k and time_1k != "—" else ""
+    time_note = (f"~{time_1k}/+1000m | " if is_en else f"每+1000m 約 {time_1k} | ") if time_1k and time_1k != "—" else ""
     cards.append(
         {
-            "title": "高爬升山徑 (≥200m) 模型",
-            "value": f"{vam_val:.0f} m/h" if vam_val is not None else f"{hilly_cnt} 場",
+            "title": "Hilly Trail (>=200m) Model" if is_en else "高爬升山徑 (≥200m) 模型",
+            "value": f"{vam_val:.0f} m/h" if vam_val is not None else (f"{hilly_cnt} acts" if is_en else f"{hilly_cnt} 場"),
             "sub": (
-                f"{time_note}{hilly_cnt} 場 · GAP 省 {gap_gain:.0f} 秒/km"
+                (
+                    f"{time_note}{hilly_cnt} acts · GAP -{gap_gain:.0f}s/km"
+                    if is_en
+                    else f"{time_note}{hilly_cnt} 場 · GAP 省 {gap_gain:.0f} 秒/km"
+                )
                 if gap_gain is not None
-                else "累積 ≥200m 爬升活動後顯示"
+                else ("Accumulate >=200m climb sessions" if is_en else "累積 ≥200m 爬升活動後顯示")
             ),
             "tone": "green" if hilly_cnt > 0 else "neutral",
         }
@@ -224,9 +252,13 @@ def compute_kpi_cards(
     day_cnt = len(load_df) if not load_df.empty else 0
     cards.append(
         {
-            "title": "Jack Daniels %LTHR 基準",
+            "title": "Jack Daniels %LTHR Zones" if is_en else "Jack Daniels %LTHR 基準",
             "value": f"LTHR {athlete.lthr_bpm:.0f} / Max {athlete.max_hr_bpm:.0f}",
-            "sub": f"Z2 {b2}–{b3 - 1} · Z4 {b4}–{b5} bpm | {day_cnt:,} 天 · {run_cnt} 場跑步",
+            "sub": (
+                f"Z2 {b2}–{b3 - 1} · Z4 {b4}–{b5} bpm | {day_cnt:,}d · {run_cnt} runs"
+                if is_en
+                else f"Z2 {b2}–{b3 - 1} · Z4 {b4}–{b5} bpm | {day_cnt:,} 天 · {run_cnt} 場跑步"
+            ),
             "tone": "neutral",
         }
     )

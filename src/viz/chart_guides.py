@@ -126,3 +126,121 @@ CHART_GUIDES: dict[str, dict[str, str]] = {
 """.strip(),
     },
 }
+
+
+CHART_GUIDES_EN: dict[str, dict[str, str]] = {
+    "acwr": {
+        "title": "Goal 1A: Daily Training Load & EWMA ACWR Monitor",
+        "body": """
+This chart splits into two synchronized views: **absolute load vs. fitness base** on top, and **injury risk ratio (ACWR)** on bottom.
+
+#### 1. Top Panel: Daily Load & EWMA Curves
+- **Blue Bars (Garmin Load) / Purple Bars (TRIMP Backfill)**: Daily total training stress (EPOC). Tall spikes represent races or peak long sessions.
+- **Orange Line (Acute EWMA 7d)**: Rolling 7-day fatigue buildup; jumps quickly after big efforts.
+- **Cyan Line (Chronic EWMA 28d)**: Rolling 28-day aerobic fitness base; steady elevation reflects durable conditioning.
+
+#### 2. Bottom Panel: Acute-to-Chronic Workload Ratio (EWMA ACWR vs Garmin Native)
+- **Green Solid Line (EWMA ACWR)**: Full-year workload ratio (`7d / 28d`) computed offline.
+- **Pink Dotted Points (Garmin Native ACWR)**: Shown only on recent days because Garmin API retains only short-term native ACWR history.
+- **Shaded Risk Zones**:
+  - **`< 0.8` (Slate)**: Undertrained or race taper phase.
+  - **`0.8 – 1.3` (Green)**: **Optimal sweet spot** for safe progressive overload.
+  - **`1.3 – 1.5` (Amber)**: Caution zone; ramp rate is elevated.
+  - **`> 1.5` (Red)**: High overload risk; prioritize Z1 recovery for 48–72h.
+""".strip(),
+    },
+    "recovery": {
+        "title": "Goal 1B: Nocturnal HRV Baseline, RHR & Sleep Recovery",
+        "body": """
+Tracks whether your body has absorbed recent training stress across three signals:
+
+- **Top — Nocturnal HRV (ms)**: **Green band** = Garmin balanced baseline; **Cyan line** = last night's HRV; **Green dashed line** = 7d average. Sustained dips below the band signal autonomic fatigue.
+- **Middle — Resting HR (bpm)**: **Red line** = daily RHR; **Orange dashed line** = 7d baseline. Spikes `>= +3 bpm` above baseline often indicate incomplete recovery, stress, or illness.
+- **Bottom — Sleep & Morning Readiness**: **Purple bars (left)** = sleep hours; **Blue line (right)** = sleep score; **Green line (right)** = readiness score.
+
+> **Rule of thumb:** Even when ACWR is low, keep runs in Z1–Z2 if HRV is unbalanced or RHR is elevated.
+""".strip(),
+    },
+    "ef_drift": {
+        "title": "Goal 2A: Aerobic Efficiency (EF GAP) & Cardiac Drift",
+        "body": """
+Evaluates aerobic durability across steady runs (`>=20 min` and even pacing):
+
+- **Top — Efficiency Factor `EF(GAP) = GAP Speed (m/min) / Avg HR`**: Rising **cyan 30d trend** means faster pace at the same heart rate (compare across similar seasonal heat/humidity).
+- **Bottom — Cardiac Drift (%)**: **Green (`< 5%`)** = strong aerobic decoupling durability; **Amber (`5–8%`)** = mild late-run fatigue/heat; **Red (`> 8%`)** = overly fast start, dehydration, or endurance gap.
+""".strip(),
+    },
+    "mechanics": {
+        "title": "Goal 2B: Pace vs. Running Economy Biomechanics",
+        "body": """
+Examines gait mechanics across speeds and calendar years:
+
+- **Top-Left (Cadence spm)**: Most endurance runners maintain lowest braking impact around **`170–185 spm`**.
+- **Top-Right (Ground Contact Time ms)**: Shorter GCT at a given pace indicates better tendon stiffness & elastic rebound.
+- **Bottom-Left (Vertical Oscillation mm)**: Lower vertical bounce wastes less energy against gravity.
+- **Bottom-Right (Late-Run GCT Drift ms)**: Positive spikes indicate form breakdown in the final third of long efforts.
+""".strip(),
+    },
+    "hr_zones": {
+        "title": "Goal 2C: Jack Daniels %LTHR Intensity Polarization",
+        "body": """
+Breaks total running time into Z0–Z5 zones anchored to your Lactate Threshold HR (`LTHR`):
+
+- **Ideal Endurance / Ultra Mix**: **>=80% Low Intensity (Z0–Z2)** base, **<10% Gray Zone (Z3)**, reserving high stress for targeted Z4 threshold or weekend climbs.
+- Excess Z3 time accumulates moderate fatigue without maximizing mitochondrial or threshold gains.
+""".strip(),
+    },
+    "gap_comparison": {
+        "title": "Goal 3A: Actual Pace vs. Minetti Grade Adjusted Pace (GAP)",
+        "body": """
+Converts uphill/downhill metabolic cost into equivalent flat running pace using **Minetti's energy cost curve**:
+
+- **Gray 1:1 Line**: Points further **below** the dashed line indicate steeper climbs and larger GAP time savings.
+- **Bubble Size**: Total elevation gain (`m`).
+- **Bubble Color (Uphill VAM m/h)**: Brighter yellow indicates faster vertical climbing speed per hour.
+""".strip(),
+    },
+    "grade_profile": {
+        "title": "Goal 3B: Heart Rate Response Across 5 Slope Bins",
+        "body": """
+Splits 1Hz telemetry into **Steep Down (`<-10%`) to Steep Up (`>10%`)**:
+
+- Check whether moderate/steep climbs push HR prematurely above `LTHR` (Z4–Z5).
+- **50K Strategy**: Switch from jogging to purposeful **Power Hiking** on steep pitches once HR approaches Z4 to preserve glycogen.
+""".strip(),
+    },
+    "trail_fatigue": {
+        "title": "Goal 3C: Late-Climb Fatigue & Downhill Eccentric Load",
+        "body": """
+Monitors late-race trail durability:
+
+- **Uphill Fatigue Drift (%)**: Compares 2nd-half vs. 1st-half climbing efficiency.
+- **Downhill Eccentric Load**: Quantifies cumulative quadriceps eccentric stress from steep descents to guide strength prep and post-hike recovery.
+""".strip(),
+    },
+    "fit_1hz": {
+        "title": "Single-Activity 1Hz `.fit` Deep Telemetry Inspector",
+        "body": """
+Aligns every 1-second sensor sample onto distance or elapsed time:
+
+- Drag-zoom any hill, surge, or final segment to pinpoint exactly where HR drifted, cadence dropped, or GCT lengthened.
+- Bottom bar chart summarizes exact `%LTHR` time-in-zone distribution for that session.
+""".strip(),
+    },
+    "roadmap": {
+        "title": "Periodized Volume & Elevation Roadmap to Race Day",
+        "body": """
+Weekly mileage & vertical buildup leading into your **Primary A-Race**:
+
+- **Cyan Bars**: Progressive build weeks.
+- **Gray Bars**: Scheduled deload weeks (every ~4 weeks), B-Race weeks, or final 2-week taper.
+- **Orange Line (Right Axis)**: Weekly elevation gain peaking 3–5 weeks pre-race before tapering to race day.
+""".strip(),
+    },
+}
+
+
+def get_chart_guides(lang: str = "zh") -> dict[str, dict[str, str]]:
+    """Return chart reading guides dictionary for `'zh'` or `'en'`."""
+    return CHART_GUIDES_EN if str(lang or "").strip().lower().startswith("en") else CHART_GUIDES
+

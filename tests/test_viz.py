@@ -10,6 +10,7 @@ import plotly.graph_objects as go
 import pytest
 
 from src.config import AthleteConfig, load_settings
+from src.i18n import STRINGS, normalize_lang, t
 from src.parsers.cleaning import write_parquet_atomic
 from src.viz import (
     build_acwr_chart,
@@ -22,7 +23,8 @@ from src.viz import (
     build_recovery_chart,
     build_trail_fatigue_chart,
 )
-from src.viz.chart_guides import CHART_GUIDES
+from src.viz.chart_guides import CHART_GUIDES, CHART_GUIDES_EN, get_chart_guides
+from src.viz.dashboard import compute_kpi_cards
 from src.viz.theme import format_pace_str
 
 
@@ -215,3 +217,33 @@ def test_chart_guides_complete():
         entry = CHART_GUIDES[key]
         assert entry["title"].strip()
         assert len(entry["body"].strip()) >= 40
+
+
+def test_bilingual_i18n_and_english_kpis(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    assert normalize_lang("English") == "en"
+    assert normalize_lang("en-US") == "en"
+    assert normalize_lang("繁體中文") == "zh"
+    assert t("page_title", "en") != t("page_title", "zh")
+
+    for key, pair in STRINGS.items():
+        assert isinstance(pair.get("zh"), str) and pair["zh"].strip(), f"Missing zh for {key}"
+        assert isinstance(pair.get("en"), str) and pair["en"].strip(), f"Missing en for {key}"
+
+    guides_zh = get_chart_guides("zh")
+    guides_en = get_chart_guides("en")
+    assert set(guides_zh.keys()) == set(guides_en.keys())
+    assert set(CHART_GUIDES_EN.keys()) == set(CHART_GUIDES.keys())
+    for key, entry in guides_en.items():
+        assert entry["title"].strip(), f"Missing EN chart guide title for {key}"
+        assert len(entry["body"].strip()) >= 40, f"Too short EN chart guide body for {key}"
+
+    settings = _make_settings(tmp_path, monkeypatch)
+    load_df, econ_df, trail_summary_df, _ = _synthetic_tables()
+    kpis_en = compute_kpi_cards(load_df, econ_df, trail_summary_df, settings.athlete, lang="en")
+    assert len(kpis_en) == 6
+    titles = " | ".join(card["title"] for card in kpis_en)
+    assert "EWMA Workload Ratio (ACWR)" in titles
+    assert "Recovery Flag & HRV" in titles
+    assert "EF(GAP)" in titles
+    assert "Hilly Trail" in titles
+    assert "Jack Daniels %LTHR Zones" in titles
